@@ -59,6 +59,7 @@ const HOST = process.env.HOST || '0.0.0.0';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const COOKIE_FILE = process.env.COOKIE_FILE || path.join(__dirname, '.cookie');
 const QQ_COOKIE_FILE = process.env.QQ_COOKIE_FILE || path.join(__dirname, '.qq-cookie');
+const SUBSONIC_CONFIG = readSubsonicConfig();
 const UPDATE_WORK_DIR = process.env.MINERADIO_UPDATE_DIR || path.join(__dirname, 'updates');
 const UPDATE_DOWNLOAD_DIR = process.env.MINERADIO_UPDATE_DOWNLOAD_DIR || path.join(UPDATE_WORK_DIR, 'downloads');
 const UPDATE_PATCH_BACKUP_DIR = process.env.MINERADIO_PATCH_BACKUP_DIR || path.join(UPDATE_WORK_DIR, 'backups', 'patches');
@@ -212,6 +213,139 @@ function readPackageInfo() {
   } catch (e) {
     return {};
   }
+}
+function readSubsonicConfig() {
+  const baseUrl = String(process.env.SUBSONIC_URL || process.env.MINERADIO_SUBSONIC_URL || '').trim().replace(/\/+$/, '');
+  const username = String(process.env.SUBSONIC_USERNAME || process.env.MINERADIO_SUBSONIC_USERNAME || '').trim();
+  const password = String(process.env.SUBSONIC_PASSWORD || process.env.MINERADIO_SUBSONIC_PASSWORD || '');
+  const token = String(process.env.SUBSONIC_TOKEN || process.env.MINERADIO_SUBSONIC_TOKEN || '').trim();
+  const salt = String(process.env.SUBSONIC_SALT || process.env.MINERADIO_SUBSONIC_SALT || '').trim();
+  return {
+    baseUrl,
+    username,
+    password,
+    token,
+    salt,
+    client: String(process.env.SUBSONIC_CLIENT || 'Mineradio').trim() || 'Mineradio',
+    version: String(process.env.SUBSONIC_API_VERSION || '1.16.1').trim() || '1.16.1',
+    enabled: !!(baseUrl && username && (password || (token && salt))),
+  };
+}
+function localApiUrl(pathname) {
+  return 'http://127.0.0.1:' + PORT + pathname;
+}
+function subsonicAuthParams() {
+  const cfg = SUBSONIC_CONFIG;
+  const params = {
+    u: cfg.username,
+    v: cfg.version,
+    c: cfg.client,
+    f: 'json',
+  };
+  if (cfg.token && cfg.salt) {
+    params.t = cfg.token;
+    params.s = cfg.salt;
+  } else {
+    const salt = crypto.randomBytes(6).toString('hex');
+    params.s = salt;
+    params.t = crypto.createHash('md5').update(cfg.password + salt).digest('hex');
+  }
+  return params;
+}
+function subsonicUrl(endpoint, params) {
+  if (!SUBSONIC_CONFIG.enabled) throw new Error('SUBSONIC_NOT_CONFIGURED');
+  const base = SUBSONIC_CONFIG.baseUrl.replace(/\/rest$/i, '');
+  const u = new URL(base + '/rest/' + endpoint.replace(/^\//, ''));
+  const all = { ...subsonicAuthParams(), ...(params || {}) };
+  Object.keys(all).forEach(key => {
+    if (all[key] != null && all[key] !== '') u.searchParams.set(key, String(all[key]));
+  });
+  return u.toString();
+}
+async function subsonicRequest(endpoint, params) {
+  const resp = await fetch(subsonicUrl(endpoint, params), { headers: { 'User-Agent': UA } });
+  const text = await resp.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch (e) {}
+  const body = json && json['subsonic-response'];
+  if (!resp.ok || !body) throw new Error('Subsonic HTTP ' + resp.status);
+  if (body.status !== 'ok') {
+    const err = body.error || {};
+    throw new Error(err.message || ('Subsonic error ' + (err.code || 'unknown')));
+  }
+  return body;
+}
+function mapSubsonicSong(raw) {
+  raw = raw || {};
+  const coverId = raw.coverArt || raw.albumId || raw.id || '';
+  return {
+    provider: 'subsonic',
+    source: 'subsonic',
+    type: 'subsonic',
+    id: raw.id,
+    name: raw.title || raw.name || '',
+    artist: raw.artist || '',
+    album: raw.album || '',
+    albumId: raw.albumId || '',
+    coverArt: coverId,
+    cover: coverId ? localApiUrl('/api/subsonic/cover?id=' + encodeURIComponent(coverId)) : '',
+    duration: raw.duration || 0,
+    track: raw.track || 0,
+    year: raw.year || '',
+    suffix: raw.suffix || '',
+    contentType: raw.contentType || '',
+  };
+}
+function mapSubsonicPlaylist(raw) {
+  raw = raw || {};
+  return {
+    provider: 'subsonic',
+    source: 'subsonic',
+    type: 'playlist',
+    id: raw.id,
+    name: raw.name || '',
+    cover: raw.coverArt ? localApiUrl('/api/subsonic/cover?id=' + encodeURIComponent(raw.coverArt)) : '',
+    trackCount: raw.songCount || raw.trackCount || 0,
+    creator: raw.owner || 'Subsonic',
+  };
+}
+async function handleSubsonicSearch(keywords, limit) {
+  const q = String(keywords || '').trim();
+  if (!q || !SUBSONIC_CONFIG.enabled) return [];
+  const body = await subsonicRequest('search3.view', {
+    query: q,
+    songCount: Math.max(1, Math.min(50, Number(limit) || 20)),
+    albumCount: 0,
+    artistCount: 0,
+  });
+  const songs = body.searchResult3 && body.searchResult3.song || [];
+  return (Array.isArray(songs) ? songs : [songs]).map(mapSubsonicSong).filter(song => song.id && song.name);
+}
+async function handleSubsonicPlaylists() {
+  if (!SUBSONIC_CONFIG.enabled) return { provider: 'subsonic', configured: false, playlists: [] };
+  const body = await subsonicRequest('getPlaylists.view');
+  const raw = body.playlists && body.playlists.playlist || [];
+  const playlists = (Array.isArray(raw) ? raw : [raw]).map(mapSubsonicPlaylist).filter(pl => pl.id && pl.name);
+  return { provider: 'subsonic', configured: true, playlists };
+}
+async function handleSubsonicPlaylistTracks(id) {
+  const body = await subsonicRequest('getPlaylist.view', { id });
+  const playlist = mapSubsonicPlaylist(body.playlist || {});
+  const raw = body.playlist && body.playlist.entry || [];
+  const tracks = (Array.isArray(raw) ? raw : [raw]).map(mapSubsonicSong).filter(song => song.id && song.name);
+  if (!playlist.trackCount) playlist.trackCount = tracks.length;
+  return { provider: 'subsonic', playlist, tracks };
+}
+function handleSubsonicSongUrl(id) {
+  if (!id) return { provider: 'subsonic', url: '', playable: false, error: 'MISSING_ID', message: 'Missing Subsonic song id' };
+  return {
+    provider: 'subsonic',
+    url: subsonicUrl('stream.view', { id }),
+    trial: false,
+    playable: true,
+    level: 'source',
+    quality: 'Subsonic',
+  };
 }
 function parseGitHubRepository(input) {
   const raw = String(input || '').trim();
@@ -3436,6 +3570,62 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (pn === '/api/subsonic/status') {
+    sendJSON(res, {
+      provider: 'subsonic',
+      configured: !!SUBSONIC_CONFIG.enabled,
+      baseUrl: SUBSONIC_CONFIG.enabled ? SUBSONIC_CONFIG.baseUrl : '',
+      username: SUBSONIC_CONFIG.enabled ? SUBSONIC_CONFIG.username : '',
+    });
+    return;
+  }
+
+  if (pn === '/api/subsonic/search') {
+    try {
+      const kw = url.searchParams.get('keywords') || '';
+      const limit = Math.max(4, Math.min(30, parseInt(url.searchParams.get('limit') || '18', 10) || 18));
+      const songs = await handleSubsonicSearch(kw, limit);
+      sendJSON(res, { provider: 'subsonic', configured: !!SUBSONIC_CONFIG.enabled, songs });
+    } catch (err) {
+      console.error('[SubsonicSearch]', err);
+      sendJSON(res, { provider: 'subsonic', error: err.message, songs: [] }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/subsonic/playlists') {
+    try {
+      sendJSON(res, await handleSubsonicPlaylists());
+    } catch (err) {
+      console.error('[SubsonicPlaylists]', err);
+      sendJSON(res, { provider: 'subsonic', error: err.message, playlists: [] }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/subsonic/playlist/tracks') {
+    try {
+      const id = url.searchParams.get('id') || '';
+      if (!id) { sendJSON(res, { provider: 'subsonic', error: 'Missing playlist id', tracks: [] }, 400); return; }
+      sendJSON(res, await handleSubsonicPlaylistTracks(id));
+    } catch (err) {
+      console.error('[SubsonicPlaylistTracks]', err);
+      sendJSON(res, { provider: 'subsonic', error: err.message, tracks: [] }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/subsonic/song/url') {
+    try {
+      const id = url.searchParams.get('id') || '';
+      sendJSON(res, handleSubsonicSongUrl(id));
+    } catch (err) {
+      console.error('[SubsonicSongUrl]', err);
+      sendJSON(res, { provider: 'subsonic', url: '', playable: false, error: err.message }, 500);
+    }
+    return;
+  }
+
   if (pn === '/api/qq/song/url') {
     try {
       const mid = url.searchParams.get('mid') || url.searchParams.get('id') || '';
@@ -4131,6 +4321,32 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (pn === '/api/subsonic/cover') {
+    try {
+      const id = url.searchParams.get('id');
+      if (!id) { res.writeHead(400); res.end('Missing cover id'); return; }
+      const resp = await fetch(subsonicUrl('getCoverArt.view', { id, size: 600 }), { headers: { 'User-Agent': UA } });
+      const ct = resp.headers.get('content-type') || 'image/jpeg';
+      const cl = resp.headers.get('content-length');
+      const hdr = {
+        'Content-Type': ct,
+        'Access-Control-Allow-Origin': '*',
+        'Cross-Origin-Resource-Policy': 'cross-origin',
+        'Cache-Control': 'public, max-age=86400',
+      };
+      if (cl) hdr['Content-Length'] = cl;
+      res.writeHead(resp.status, hdr);
+      const reader = resp.body.getReader();
+      while (true) { const c = await reader.read(); if (c.done) break; res.write(c.value); }
+      res.end();
+    } catch (err) {
+      console.error('[SubsonicCover]', err);
+      res.writeHead(500);
+      res.end();
+    }
+    return;
+  }
+
   // ---------- 封面代理 (带 CORS 头, 给 canvas 提取像素用) ----------
   if (pn === '/api/cover') {
     try {
@@ -4197,6 +4413,7 @@ server.listen(PORT, HOST, () => {
   console.log('======================================================');
   console.log(' 粒子音乐可视化 v2  →  http://localhost:' + PORT);
   console.log(' 登录态: ' + (userCookie ? '已登录(cookie已加载)' : '未登录'));
+  console.log(' Subsonic: ' + (SUBSONIC_CONFIG.enabled ? ('已配置 ' + SUBSONIC_CONFIG.baseUrl) : '未配置'));
   console.log('======================================================');
 });
 
