@@ -18533,7 +18533,7 @@ async function playQueueAt(idx, opts) {
     }
     var qualityParam = '&quality=' + encodeURIComponent(requestedQuality);
     var data = isSubsonicPlayback
-      ? await apiJson('/api/subsonic/song/url?id=' + encodeURIComponent(song.id || ''))
+      ? await apiJson('/api/subsonic/song/url?id=' + encodeURIComponent(song.id || '') + '&suffix=' + encodeURIComponent(song.suffix || ''))
       : isQQPlayback
       ? await apiJson('/api/qq/song/url?mid=' + encodeURIComponent(song.mid || song.songmid || song.id || '') + '&mediaMid=' + encodeURIComponent(song.mediaMid || song.media_mid || '') + qualityParam)
       : await apiJson('/api/song/url?id=' + song.id + qualityParam);
@@ -18573,7 +18573,7 @@ async function playQueueAt(idx, opts) {
     }
     bindPlaybackProgressEvents(audio);
     applyVolumeToAudio();
-    var proxyAudioUrl = '/api/audio?url=' + encodeURIComponent(data.url);
+    var proxyAudioUrl = data.direct ? data.url : '/api/audio?url=' + encodeURIComponent(data.url);
     audio.src = proxyAudioUrl;
     updatePlaybackProgressUi();
     audio.onended = function(){
@@ -18717,12 +18717,21 @@ async function attemptAudioPlay(opts) {
     hideLoading();
     return true;
   } catch (err) {
-    console.warn('Audio play blocked:', err && (err.message || err));
+    console.warn('Audio play failed:', err && (err.message || err));
     restorePlaybackGain();
     playing = false; setPlayIcon(false);
     hideLoading();
     forcePlaybackControlsInteractive();
-    if (!opts.silent) showToast(opts.manual ? '播放启动失败, 请重新选择歌曲' : '播放被系统拦截, 请点击播放按钮');
+    if (!opts.silent) {
+      var mediaError = audio && audio.error;
+      if ((mediaError && mediaError.code === 4) || (err && err.name === 'NotSupportedError')) {
+        showToast('当前音频编码不受支持');
+      } else if (err && err.name === 'NotAllowedError') {
+        showToast('播放被系统拦截，请点击播放按钮');
+      } else {
+        showToast(opts.manual ? '播放启动失败，请重新选择歌曲' : '播放启动失败，请重试');
+      }
+    }
     return false;
   }
 }

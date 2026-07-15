@@ -48,11 +48,16 @@ const http = require('http');
 const https = require('https');
 const fs   = require('fs');
 const path = require('path');
+const os = require('os');
 const crypto = require('crypto');
 const tls = require('tls');
+const { spawn } = require('child_process');
 const { once } = require('events');
 const { fileURLToPath } = require('url');
 const { analyzePodcastDjStream, analyzePodcastDjIntro } = require('./dj-analyzer');
+
+let bundledFfmpegPath = '';
+try { bundledFfmpegPath = require('ffmpeg-static') || ''; } catch (e) {}
 
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -64,6 +69,9 @@ const UPDATE_WORK_DIR = process.env.MINERADIO_UPDATE_DIR || path.join(__dirname,
 const UPDATE_DOWNLOAD_DIR = process.env.MINERADIO_UPDATE_DOWNLOAD_DIR || path.join(UPDATE_WORK_DIR, 'downloads');
 const UPDATE_PATCH_BACKUP_DIR = process.env.MINERADIO_PATCH_BACKUP_DIR || path.join(UPDATE_WORK_DIR, 'backups', 'patches');
 const BEATMAP_CACHE_DIR = process.env.MINERADIO_BEAT_CACHE_DIR || 'D:\\MineradioCache\\beatmaps';
+const SUBSONIC_TRANSCODE_CACHE_DIR = process.env.MINERADIO_SUBSONIC_CACHE_DIR
+  || path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'Mineradio', 'subsonic-transcodes');
+const FFMPEG_PATH = process.env.MINERADIO_FFMPEG_PATH || bundledFfmpegPath || 'ffmpeg';
 const APP_PACKAGE = readPackageInfo();
 const APP_VERSION = process.env.MINERADIO_VERSION || APP_PACKAGE.version || '0.9.11';
 const UPDATE_CONFIG = readUpdateConfig(APP_PACKAGE);
@@ -87,6 +95,8 @@ const WEATHER_DEFAULT_LOCATION = {
 };
 
 const updateDownloadJobs = new Map();
+const subsonicTranscodeJobs = new Map();
+const SUBSONIC_BROWSER_UNSUPPORTED_SUFFIXES = new Set(['alac', 'ape', 'aif', 'aiff', 'dff', 'dsf', 'tak', 'tta', 'wma', 'wv']);
 
 function applySystemCertificateAuthorities() {
   try {
@@ -206,6 +216,92 @@ function sendJSON(res, data, status) {
   });
   res.end(JSON.stringify(data));
 }
+function serveAudioFile(req, res, filePath, contentType) {
+  const stat = fs.statSync(filePath);
+  const size = stat.size;
+  const range = String(req.headers.range || '');
+  const headers = {
+    'Content-Type': contentType || 'application/octet-stream',
+    'Access-Control-Allow-Origin': '*',
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'private, max-age=86400',
+  };
+  let start = 0;
+  let end = size - 1;
+  let status = 200;
+  if (range) {
+    const match = range.match(/^bytes=(\d*)-(\d*)$/);
+    if (!match) {
+      res.writeHead(416, { ...headers, 'Content-Range': `bytes */${size}` });
+      res.end();
+      return;
+    }
+    if (match[1]) start = Number(match[1]);
+    if (match[2]) end = Number(match[2]);
+    if (!match[1] && match[2]) {
+      const suffixLength = Number(match[2]);
+      start = Math.max(0, size - suffixLength);
+      end = size - 1;
+    }
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= size || end < start) {
+      res.writeHead(416, { ...headers, 'Content-Range': `bytes */${size}` });
+      res.end();
+      return;
+    }
+    end = Math.min(end, size - 1);
+    status = 206;
+    headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+  }
+  headers['Content-Length'] = end - start + 1;
+  res.writeHead(status, headers);
+  fs.createReadStream(filePath, { start, end }).pipe(res);
+}
+function waitForResponseDrain(res) {
+  return new Promise(resolve => {
+    const cleanup = () => {
+      res.removeListener('drain', done);
+      res.removeListener('close', done);
+    };
+    const done = () => {
+      cleanup();
+      resolve();
+    };
+    res.once('drain', done);
+    res.once('close', done);
+  });
+}
+async function streamGrowingAudioFile(res, filePath, outputPath, state) {
+  let handle = null;
+  try {
+    while (!fs.existsSync(filePath)) {
+      if (state.done || res.destroyed) return;
+      await new Promise(resolve => setTimeout(resolve, 30));
+    }
+    handle = await fs.promises.open(filePath, 'r');
+    let offset = 0;
+    const buffer = Buffer.allocUnsafe(256 * 1024);
+    while (!res.destroyed && !res.writableEnded) {
+      const result = await handle.read(buffer, 0, buffer.length, offset);
+      if (result.bytesRead > 0) {
+        offset += result.bytesRead;
+        if (!res.write(buffer.subarray(0, result.bytesRead))) {
+          await waitForResponseDrain(res);
+        }
+        continue;
+      }
+      if (state.done) break;
+      await new Promise(resolve => setTimeout(resolve, 35));
+    }
+    if (!res.destroyed && !res.writableEnded) res.end();
+  } catch (err) {
+    if (!res.destroyed && !res.writableEnded) res.end();
+  } finally {
+    if (handle) await handle.close().catch(() => {});
+    if (fs.existsSync(outputPath)) {
+      try { fs.unlinkSync(filePath); } catch (e) {}
+    }
+  }
+}
 function readPackageInfo() {
   try {
     const raw = fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8');
@@ -215,11 +311,15 @@ function readPackageInfo() {
   }
 }
 function readSubsonicConfig() {
-  const baseUrl = String(process.env.SUBSONIC_URL || process.env.MINERADIO_SUBSONIC_URL || '').trim().replace(/\/+$/, '');
-  const username = String(process.env.SUBSONIC_USERNAME || process.env.MINERADIO_SUBSONIC_USERNAME || '').trim();
-  const password = String(process.env.SUBSONIC_PASSWORD || process.env.MINERADIO_SUBSONIC_PASSWORD || '');
-  const token = String(process.env.SUBSONIC_TOKEN || process.env.MINERADIO_SUBSONIC_TOKEN || '').trim();
-  const salt = String(process.env.SUBSONIC_SALT || process.env.MINERADIO_SUBSONIC_SALT || '').trim();
+  const configPath = process.env.MINERADIO_SUBSONIC_CONFIG
+    || path.join(process.env.APPDATA || process.env.LOCALAPPDATA || os.homedir(), 'Mineradio', 'subsonic.json');
+  let saved = {};
+  try { saved = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch (e) {}
+  const baseUrl = String(process.env.SUBSONIC_URL || process.env.MINERADIO_SUBSONIC_URL || saved.baseUrl || saved.url || '').trim().replace(/\/+$/, '');
+  const username = String(process.env.SUBSONIC_USERNAME || process.env.MINERADIO_SUBSONIC_USERNAME || saved.username || '').trim();
+  const password = String(process.env.SUBSONIC_PASSWORD || process.env.MINERADIO_SUBSONIC_PASSWORD || saved.password || '');
+  const token = String(process.env.SUBSONIC_TOKEN || process.env.MINERADIO_SUBSONIC_TOKEN || saved.token || '').trim();
+  const salt = String(process.env.SUBSONIC_SALT || process.env.MINERADIO_SUBSONIC_SALT || saved.salt || '').trim();
   return {
     baseUrl,
     username,
@@ -380,15 +480,119 @@ async function handleSubsonicPlaylistTracks(id) {
   if (!playlist.trackCount) playlist.trackCount = tracks.length;
   return { provider: 'subsonic', playlist, tracks };
 }
-function handleSubsonicSongUrl(id) {
+function subsonicTranscodeCachePath(id) {
+  const key = crypto.createHash('sha256')
+    .update(['flac-v2', SUBSONIC_CONFIG.baseUrl, SUBSONIC_CONFIG.username, String(id)].join('\0'))
+    .digest('hex');
+  return path.join(SUBSONIC_TRANSCODE_CACHE_DIR, key + '.flac');
+}
+function startSubsonicFlacTranscode(id, streamResponse) {
+  const outputPath = subsonicTranscodeCachePath(id);
+  if (fs.existsSync(outputPath) && fs.statSync(outputPath).size > 0) return Promise.resolve(outputPath);
+  if (subsonicTranscodeJobs.has(id)) return subsonicTranscodeJobs.get(id);
+
+  const job = new Promise((resolve, reject) => {
+    fs.mkdirSync(SUBSONIC_TRANSCODE_CACHE_DIR, { recursive: true });
+    const tempPath = outputPath + `.part-${process.pid}-${Date.now()}.flac`;
+    const sourceUrl = subsonicUrl('stream.view', { id, format: 'raw' });
+    const child = spawn(FFMPEG_PATH, [
+      '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
+      '-i', sourceUrl,
+      '-map', '0:a:0', '-vn', '-c:a', 'flac', '-compression_level', '0',
+      '-f', 'flac', 'pipe:1',
+    ], { windowsHide: true });
+    const cacheStream = fs.createWriteStream(tempPath);
+    let stderr = '';
+    let exitCode = null;
+    let cacheFinished = false;
+    let settled = false;
+    let finalizing = false;
+    const streamState = { done: false };
+    const fail = err => {
+      if (settled) return;
+      settled = true;
+      streamState.done = true;
+      try { fs.unlinkSync(tempPath); } catch (e) {}
+      reject(err);
+    };
+    const finish = () => {
+      if (settled || finalizing || exitCode == null || !cacheFinished) return;
+      if (exitCode !== 0 || !fs.existsSync(tempPath) || fs.statSync(tempPath).size <= 0) {
+        fail(new Error(stderr.trim() || `ffmpeg exited with code ${exitCode}`));
+        return;
+      }
+      finalizing = true;
+      streamState.done = true;
+      const finalPath = outputPath + `.final-${process.pid}-${Date.now()}.flac`;
+      const publish = candidatePath => {
+        try {
+          fs.renameSync(candidatePath, outputPath);
+          if (candidatePath !== tempPath) {
+            try { fs.unlinkSync(tempPath); } catch (e) {}
+          }
+          settled = true;
+          resolve(outputPath);
+        } catch (err) {
+          fail(err);
+        }
+      };
+      const repair = spawn(FFMPEG_PATH, [
+        '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
+        '-i', tempPath,
+        '-map', '0:a:0', '-vn', '-c:a', 'flac', '-compression_level', '0',
+        finalPath,
+      ], { windowsHide: true });
+      repair.on('error', () => publish(tempPath));
+      repair.on('close', code => {
+        if (settled) return;
+        if (code === 0 && fs.existsSync(finalPath) && fs.statSync(finalPath).size > 0) publish(finalPath);
+        else publish(tempPath);
+      });
+    };
+
+    child.stdout.pipe(cacheStream);
+    if (streamResponse) {
+      streamResponse.writeHead(200, {
+        'Content-Type': 'audio/flac',
+        'Access-Control-Allow-Origin': '*',
+        'Cache-Control': 'no-store',
+      });
+      streamGrowingAudioFile(streamResponse, tempPath, outputPath, streamState)
+        .catch(err => console.warn('[SubsonicTranscodeStream]', err.message));
+    }
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-4096); });
+    child.on('error', fail);
+    cacheStream.on('error', err => {
+      child.kill();
+      fail(err);
+    });
+    cacheStream.on('finish', () => {
+      cacheFinished = true;
+      finish();
+    });
+    child.on('close', code => {
+      exitCode = code;
+      finish();
+    });
+  }).finally(() => subsonicTranscodeJobs.delete(id));
+  subsonicTranscodeJobs.set(id, job);
+  return job;
+}
+function handleSubsonicSongUrl(id, suffix) {
   if (!id) return { provider: 'subsonic', url: '', playable: false, error: 'MISSING_ID', message: 'Missing Subsonic song id' };
+  const normalizedSuffix = String(suffix || '').trim().toLowerCase();
+  const needsTranscode = SUBSONIC_BROWSER_UNSUPPORTED_SUFFIXES.has(normalizedSuffix);
   return {
     provider: 'subsonic',
-    url: subsonicUrl('stream.view', { id }),
+    url: needsTranscode
+      ? localApiUrl('/api/subsonic/transcode?id=' + encodeURIComponent(id))
+      : subsonicUrl('stream.view', { id }),
+    direct: needsTranscode,
+    transcoded: needsTranscode,
     trial: false,
     playable: true,
-    level: 'source',
-    quality: 'Subsonic',
+    level: needsTranscode ? 'lossless' : 'source',
+    quality: needsTranscode ? 'Subsonic -> FLAC' : 'Subsonic',
   };
 }
 function parseGitHubRepository(input) {
@@ -3662,10 +3866,31 @@ const server = http.createServer(async (req, res) => {
   if (pn === '/api/subsonic/song/url') {
     try {
       const id = url.searchParams.get('id') || '';
-      sendJSON(res, handleSubsonicSongUrl(id));
+      const suffix = url.searchParams.get('suffix') || '';
+      sendJSON(res, handleSubsonicSongUrl(id, suffix));
     } catch (err) {
       console.error('[SubsonicSongUrl]', err);
       sendJSON(res, { provider: 'subsonic', url: '', playable: false, error: err.message }, 500);
+    }
+    return;
+  }
+
+  if (pn === '/api/subsonic/transcode') {
+    try {
+      const id = url.searchParams.get('id') || '';
+      if (!id) { res.writeHead(400); res.end('Missing song id'); return; }
+      const filePath = subsonicTranscodeCachePath(id);
+      if (fs.existsSync(filePath) && fs.statSync(filePath).size > 0) {
+        serveAudioFile(req, res, filePath, 'audio/flac');
+      } else if (subsonicTranscodeJobs.has(id)) {
+        serveAudioFile(req, res, await subsonicTranscodeJobs.get(id), 'audio/flac');
+      } else {
+        await startSubsonicFlacTranscode(id, res);
+      }
+    } catch (err) {
+      console.error('[SubsonicTranscode]', err.message);
+      if (!res.headersSent) res.writeHead(500, { 'Access-Control-Allow-Origin': '*' });
+      if (!res.writableEnded) res.end('Subsonic transcode failed');
     }
     return;
   }
