@@ -64,7 +64,10 @@ const HOST = process.env.HOST || '0.0.0.0';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 const COOKIE_FILE = process.env.COOKIE_FILE || path.join(__dirname, '.cookie');
 const QQ_COOKIE_FILE = process.env.QQ_COOKIE_FILE || path.join(__dirname, '.qq-cookie');
-const SUBSONIC_CONFIG = readSubsonicConfig();
+const SUBSONIC_CONFIG_PATH = process.env.MINERADIO_SUBSONIC_CONFIG
+  || path.join(process.env.APPDATA || process.env.LOCALAPPDATA || os.homedir(), 'Mineradio', 'subsonic.json');
+let SUBSONIC_STATE = readSubsonicState();
+let SUBSONIC_CONFIG = activeSubsonicConfig();
 const UPDATE_WORK_DIR = process.env.MINERADIO_UPDATE_DIR || path.join(__dirname, 'updates');
 const UPDATE_DOWNLOAD_DIR = process.env.MINERADIO_UPDATE_DOWNLOAD_DIR || path.join(UPDATE_WORK_DIR, 'downloads');
 const UPDATE_PATCH_BACKUP_DIR = process.env.MINERADIO_PATCH_BACKUP_DIR || path.join(UPDATE_WORK_DIR, 'backups', 'patches');
@@ -310,32 +313,125 @@ function readPackageInfo() {
     return {};
   }
 }
-function readSubsonicConfig() {
-  const configPath = process.env.MINERADIO_SUBSONIC_CONFIG
-    || path.join(process.env.APPDATA || process.env.LOCALAPPDATA || os.homedir(), 'Mineradio', 'subsonic.json');
-  let saved = {};
-  try { saved = JSON.parse(fs.readFileSync(configPath, 'utf8')); } catch (e) {}
-  const baseUrl = String(process.env.SUBSONIC_URL || process.env.MINERADIO_SUBSONIC_URL || saved.baseUrl || saved.url || '').trim().replace(/\/+$/, '');
-  const username = String(process.env.SUBSONIC_USERNAME || process.env.MINERADIO_SUBSONIC_USERNAME || saved.username || '').trim();
-  const password = String(process.env.SUBSONIC_PASSWORD || process.env.MINERADIO_SUBSONIC_PASSWORD || saved.password || '');
-  const token = String(process.env.SUBSONIC_TOKEN || process.env.MINERADIO_SUBSONIC_TOKEN || saved.token || '').trim();
-  const salt = String(process.env.SUBSONIC_SALT || process.env.MINERADIO_SUBSONIC_SALT || saved.salt || '').trim();
+function normalizeSubsonicBaseUrl(input) {
+  let value = String(input || '').trim();
+  if (!value) return '';
+  if (!/^https?:\/\//i.test(value)) value = 'https://' + value;
+  const parsed = new URL(value);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('仅支持 HTTP 或 HTTPS 服务地址');
+  parsed.search = '';
+  parsed.hash = '';
+  return parsed.toString().replace(/\/+$/, '').replace(/\/rest$/i, '');
+}
+function normalizeSubsonicAccount(raw) {
+  raw = raw || {};
+  const baseUrl = normalizeSubsonicBaseUrl(raw.baseUrl || raw.url || '');
+  const username = String(raw.username || '').trim();
+  const password = String(raw.password || '');
+  const token = String(raw.token || '').trim();
+  const salt = String(raw.salt || '').trim();
+  if (!baseUrl || !username || !(password || (token && salt))) return null;
+  const generatedId = crypto.createHash('sha256').update(baseUrl + '\0' + username).digest('hex').slice(0, 16);
+  const id = /^[A-Za-z0-9_-]{1,64}$/.test(String(raw.id || '')) ? String(raw.id) : generatedId;
+  let defaultName = 'Subsonic';
+  try { defaultName = new URL(baseUrl).host; } catch (e) {}
   return {
+    id,
+    name: String(raw.name || '').trim() || defaultName,
     baseUrl,
     username,
     password,
     token,
     salt,
-    client: String(process.env.SUBSONIC_CLIENT || 'Mineradio').trim() || 'Mineradio',
-    version: String(process.env.SUBSONIC_API_VERSION || '1.16.1').trim() || '1.16.1',
-    enabled: !!(baseUrl && username && (password || (token && salt))),
+    client: String(raw.client || process.env.SUBSONIC_CLIENT || 'Mineradio').trim() || 'Mineradio',
+    version: String(raw.version || process.env.SUBSONIC_API_VERSION || '1.16.1').trim() || '1.16.1',
+    enabled: true,
   };
+}
+function readSubsonicState() {
+  let saved = {};
+  try { saved = JSON.parse(fs.readFileSync(SUBSONIC_CONFIG_PATH, 'utf8')); } catch (e) {}
+  const stored = Array.isArray(saved.accounts) ? saved.accounts : [saved];
+  const accounts = stored.map(item => {
+    try { return normalizeSubsonicAccount(item); } catch (e) { return null; }
+  }).filter(Boolean);
+  const envAccount = normalizeSubsonicAccount({
+    baseUrl: process.env.SUBSONIC_URL || process.env.MINERADIO_SUBSONIC_URL || '',
+    username: process.env.SUBSONIC_USERNAME || process.env.MINERADIO_SUBSONIC_USERNAME || '',
+    password: process.env.SUBSONIC_PASSWORD || process.env.MINERADIO_SUBSONIC_PASSWORD || '',
+    token: process.env.SUBSONIC_TOKEN || process.env.MINERADIO_SUBSONIC_TOKEN || '',
+    salt: process.env.SUBSONIC_SALT || process.env.MINERADIO_SUBSONIC_SALT || '',
+    name: process.env.SUBSONIC_NAME || '',
+  });
+  if (envAccount) {
+    const index = accounts.findIndex(item => item.id === envAccount.id);
+    if (index >= 0) accounts[index] = envAccount;
+    else accounts.unshift(envAccount);
+  }
+  const requestedActiveId = envAccount && envAccount.id || String(saved.activeId || '');
+  const activeId = accounts.some(item => item.id === requestedActiveId) ? requestedActiveId : (accounts[0] && accounts[0].id || '');
+  return { activeId, accounts };
+}
+function activeSubsonicConfig() {
+  return SUBSONIC_STATE.accounts.find(item => item.id === SUBSONIC_STATE.activeId) || {
+    id: '', name: 'Subsonic', baseUrl: '', username: '', password: '', token: '', salt: '',
+    client: 'Mineradio', version: '1.16.1', enabled: false,
+  };
+}
+function publicSubsonicAccount(account) {
+  return {
+    id: account.id,
+    name: account.name,
+    baseUrl: account.baseUrl,
+    username: account.username,
+    active: account.id === SUBSONIC_STATE.activeId,
+  };
+}
+function subsonicAccountStatus() {
+  const active = SUBSONIC_CONFIG.enabled ? publicSubsonicAccount(SUBSONIC_CONFIG) : null;
+  return {
+    provider: 'subsonic',
+    configured: !!active,
+    loggedIn: !!active,
+    activeId: active ? active.id : '',
+    name: active ? active.name : 'Subsonic',
+    nickname: active ? active.name : 'Subsonic',
+    baseUrl: active ? active.baseUrl : '',
+    username: active ? active.username : '',
+    accounts: SUBSONIC_STATE.accounts.map(publicSubsonicAccount),
+  };
+}
+function saveSubsonicState() {
+  fs.mkdirSync(path.dirname(SUBSONIC_CONFIG_PATH), { recursive: true });
+  const data = {
+    activeId: SUBSONIC_STATE.activeId,
+    accounts: SUBSONIC_STATE.accounts.map(account => ({
+      id: account.id,
+      name: account.name,
+      baseUrl: account.baseUrl,
+      username: account.username,
+      password: account.password,
+      token: account.token,
+      salt: account.salt,
+      client: account.client,
+      version: account.version,
+    })),
+  };
+  fs.writeFileSync(SUBSONIC_CONFIG_PATH, JSON.stringify(data, null, 2), { mode: 0o600 });
+}
+function activateSubsonicAccount(id) {
+  const account = SUBSONIC_STATE.accounts.find(item => item.id === id);
+  if (!account) throw new Error('Subsonic 账号不存在');
+  SUBSONIC_STATE.activeId = account.id;
+  SUBSONIC_CONFIG = account;
+  saveSubsonicState();
+  return account;
 }
 function localApiUrl(pathname) {
   return 'http://127.0.0.1:' + PORT + pathname;
 }
-function subsonicAuthParams() {
-  const cfg = SUBSONIC_CONFIG;
+function subsonicAuthParams(cfg) {
+  cfg = cfg || SUBSONIC_CONFIG;
   const params = {
     u: cfg.username,
     v: cfg.version,
@@ -352,18 +448,19 @@ function subsonicAuthParams() {
   }
   return params;
 }
-function subsonicUrl(endpoint, params) {
-  if (!SUBSONIC_CONFIG.enabled) throw new Error('SUBSONIC_NOT_CONFIGURED');
-  const base = SUBSONIC_CONFIG.baseUrl.replace(/\/rest$/i, '');
+function subsonicUrl(endpoint, params, cfg) {
+  cfg = cfg || SUBSONIC_CONFIG;
+  if (!cfg.enabled) throw new Error('SUBSONIC_NOT_CONFIGURED');
+  const base = cfg.baseUrl.replace(/\/rest$/i, '');
   const u = new URL(base + '/rest/' + endpoint.replace(/^\//, ''));
-  const all = { ...subsonicAuthParams(), ...(params || {}) };
+  const all = { ...subsonicAuthParams(cfg), ...(params || {}) };
   Object.keys(all).forEach(key => {
     if (all[key] != null && all[key] !== '') u.searchParams.set(key, String(all[key]));
   });
   return u.toString();
 }
-async function subsonicRequest(endpoint, params) {
-  const resp = await fetch(subsonicUrl(endpoint, params), { headers: { 'User-Agent': UA } });
+async function subsonicRequest(endpoint, params, cfg) {
+  const resp = await fetch(subsonicUrl(endpoint, params, cfg), { headers: { 'User-Agent': UA } });
   const text = await resp.text();
   let json = null;
   try { json = JSON.parse(text); } catch (e) {}
@@ -3819,12 +3916,57 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (pn === '/api/subsonic/status') {
-    sendJSON(res, {
-      provider: 'subsonic',
-      configured: !!SUBSONIC_CONFIG.enabled,
-      baseUrl: SUBSONIC_CONFIG.enabled ? SUBSONIC_CONFIG.baseUrl : '',
-      username: SUBSONIC_CONFIG.enabled ? SUBSONIC_CONFIG.username : '',
-    });
+    sendJSON(res, subsonicAccountStatus());
+    return;
+  }
+
+  if (pn === '/api/subsonic/accounts') {
+    try {
+      if (req.method === 'GET') {
+        sendJSON(res, subsonicAccountStatus());
+        return;
+      }
+      if (req.method === 'DELETE') {
+        const id = url.searchParams.get('id') || '';
+        if (!id) { sendJSON(res, { error: '缺少 Subsonic 账号 ID' }, 400); return; }
+        SUBSONIC_STATE.accounts = SUBSONIC_STATE.accounts.filter(item => item.id !== id);
+        if (SUBSONIC_STATE.activeId === id) SUBSONIC_STATE.activeId = SUBSONIC_STATE.accounts[0] && SUBSONIC_STATE.accounts[0].id || '';
+        SUBSONIC_CONFIG = activeSubsonicConfig();
+        saveSubsonicState();
+        sendJSON(res, subsonicAccountStatus());
+        return;
+      }
+      if (req.method !== 'POST') { sendJSON(res, { error: 'Method not allowed' }, 405); return; }
+      const body = await readRequestBody(req);
+      const account = normalizeSubsonicAccount(body);
+      if (!account) { sendJSON(res, { error: '请填写服务地址、用户名和密码' }, 400); return; }
+      await subsonicRequest('ping.view', {}, account);
+      const index = SUBSONIC_STATE.accounts.findIndex(item => item.id === account.id);
+      if (index >= 0) SUBSONIC_STATE.accounts[index] = account;
+      else SUBSONIC_STATE.accounts.push(account);
+      SUBSONIC_STATE.activeId = account.id;
+      SUBSONIC_CONFIG = account;
+      saveSubsonicState();
+      sendJSON(res, subsonicAccountStatus());
+    } catch (err) {
+      console.error('[SubsonicAccounts]', err.message);
+      sendJSON(res, { provider: 'subsonic', error: err.message }, 400);
+    }
+    return;
+  }
+
+  if (pn === '/api/subsonic/accounts/activate') {
+    try {
+      const body = await readRequestBody(req);
+      const account = SUBSONIC_STATE.accounts.find(item => item.id === String(body.id || ''));
+      if (!account) { sendJSON(res, { error: 'Subsonic 账号不存在' }, 404); return; }
+      await subsonicRequest('ping.view', {}, account);
+      activateSubsonicAccount(account.id);
+      sendJSON(res, subsonicAccountStatus());
+    } catch (err) {
+      console.error('[SubsonicActivate]', err.message);
+      sendJSON(res, { provider: 'subsonic', error: err.message }, 400);
+    }
     return;
   }
 

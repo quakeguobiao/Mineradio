@@ -455,6 +455,7 @@ body.desktop-shell.empty-home-active.controls-visible #empty-home{bottom:126px}
 .account-source-dot{width:7px;height:7px;border-radius:50%;background:var(--source-local);box-shadow:0 0 12px currentColor;flex-shrink:0}
 .account-source-dot.netease{background:var(--source-netease);color:var(--source-netease)}
 .account-source-dot.qq{background:var(--source-qq);color:var(--source-qq)}
+.account-source-dot.subsonic{background:var(--source-subsonic);color:var(--source-subsonic)}
 .top-account-pill{height:44px;min-width:0;display:flex;align-items:center;gap:8px;padding:0 14px 0 4px;border-radius:24px;border:1px solid rgba(244,210,138,.52);background:rgba(244,210,138,.07);box-shadow:0 0 0 1px rgba(244,210,138,.08),0 14px 42px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.08);transition:background .22s,border-color .22s,box-shadow .22s,transform .22s}
 #user-btn.multi-account:hover .top-account-pill{background:rgba(244,210,138,.10);border-color:rgba(244,210,138,.62);box-shadow:0 0 0 1px rgba(244,210,138,.10),0 16px 44px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.10)}
 .top-account-pill img{width:34px;height:34px;border-radius:50%;object-fit:cover;background:rgba(255,255,255,.08);flex-shrink:0}
@@ -804,6 +805,7 @@ body.login-guide-active #login-guide-canvas{opacity:1}
 .login-platform-tabs button.active,.user-platform-tabs button.active{color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 10px 26px rgba(0,0,0,.20)}
 .login-platform-tabs button.netease.active,.user-platform-tabs button.netease.active{background:rgba(217,91,103,.16);color:#ffd7dc}
 .login-platform-tabs button.qq.active,.user-platform-tabs button.qq.active{background:rgba(191,214,107,.16);color:#f3ffd1}
+.login-platform-tabs button.subsonic.active,.user-platform-tabs button.subsonic.active{background:rgba(138,168,255,.16);color:#dbe4ff}
 .user-platform-tabs button.both.active{background:rgba(244,210,138,.14);color:#fff0bf}
 .qr-shell{position:relative;width:200px;height:200px;margin:0 auto 16px;border-radius:16px}
 #qr-img{width:200px;height:200px;background:#fff;border-radius:14px;margin:0 auto 16px;display:block;padding:10px;box-shadow:0 16px 42px rgba(0,0,0,.32),0 0 0 1px rgba(244,210,138,.18)}
@@ -828,6 +830,22 @@ body.login-guide-active #login-guide-canvas{opacity:1}
 .qq-cookie-panel .modal-btn{padding:8px 12px;white-space:nowrap}
 #qq-cookie-toggle-btn{display:none;padding:8px 13px}
 #qq-cookie-toggle-btn.show{display:inline-flex;align-items:center;justify-content:center}
+.subsonic-login-panel{display:none;text-align:left;margin:0 0 14px}
+.subsonic-login-panel.show{display:block}
+.subsonic-login-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.subsonic-login-fields input{width:100%;height:38px;border:1px solid rgba(138,168,255,.18);border-radius:9px;background:rgba(0,0,0,.22);color:#eef2ff;padding:0 11px;font:inherit;font-size:11.5px;outline:none}
+.subsonic-login-fields input:focus{border-color:rgba(138,168,255,.52);box-shadow:0 0 0 1px rgba(138,168,255,.12)}
+.subsonic-login-status{min-height:18px;margin:10px 2px 7px;font-size:11px;color:rgba(255,255,255,.5)}
+.subsonic-login-status.fail{color:#f08080}
+.subsonic-login-status.ok{color:#9cc6ff}
+.subsonic-account-list{display:grid;gap:7px;max-height:142px;overflow:auto}
+.subsonic-account-item{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1px solid rgba(255,255,255,.075);border-radius:8px;background:rgba(255,255,255,.03)}
+.subsonic-account-item.active{border-color:rgba(138,168,255,.38);background:rgba(138,168,255,.08)}
+.subsonic-account-meta{flex:1;min-width:0}
+.subsonic-account-name{font-size:11.5px;color:rgba(255,255,255,.86);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subsonic-account-host{font-size:10px;color:rgba(255,255,255,.38);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subsonic-account-item .modal-btn{padding:5px 8px;font-size:10.5px}
+@media (max-width:520px){.subsonic-login-fields{grid-template-columns:1fr}}
 #qr-status{font-size:12px;color:rgba(255,255,255,0.7);min-height:18px;margin-bottom:14px;letter-spacing:.3px}
 #qr-status.scan{color:#7ee2a8}
 #qr-status.fail{color:#f08080}
@@ -835,6 +853,7 @@ body.login-guide-active #login-guide-canvas{opacity:1}
 .account-provider-chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;margin-bottom:10px;border-radius:999px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.035);font-size:10.5px;letter-spacing:.5px;color:rgba(255,255,255,.58)}
 .account-provider-chip.netease{border-color:rgba(217,91,103,.26);color:#ffd7dc;background:rgba(217,91,103,.08)}
 .account-provider-chip.qq{border-color:rgba(191,214,107,.26);color:#f3ffd1;background:rgba(191,214,107,.08)}
+.account-provider-chip.subsonic{border-color:rgba(138,168,255,.3);color:#dbe4ff;background:rgba(138,168,255,.08)}
 .account-modal-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
 .account-modal-actions .modal-btn{padding:8px 10px}
 .account-hint{margin-top:10px;font-size:11px;line-height:1.45;color:rgba(255,255,255,.38)}
@@ -2471,6 +2490,7 @@ html.control-glass-svg-ok #visual-guide-btn:hover{
     <div class="login-platform-tabs" id="login-platform-tabs">
       <button id="login-provider-netease" class="netease active" type="button" onclick="setLoginProvider('netease')">网易云</button>
       <button id="login-provider-qq" class="qq" type="button" onclick="setLoginProvider('qq')">QQ 音乐</button>
+      <button id="login-provider-subsonic" class="subsonic" type="button" onclick="setLoginProvider('subsonic')">Subsonic</button>
     </div>
     <div class="login-intro">
       <div class="login-intro-kicker">Mineradio</div>
@@ -2490,6 +2510,16 @@ html.control-glass-svg-ok #visual-guide-btn:hover{
         <div class="qq-cookie-note">从 y.qq.com 的登录会话导入。</div>
         <button id="qq-cookie-save-btn" class="modal-btn primary" type="button" onclick="submitQQCookieLogin()">保存</button>
       </div>
+    </div>
+    <div id="subsonic-login-panel" class="subsonic-login-panel">
+      <div class="subsonic-login-fields">
+        <input id="subsonic-name-input" type="text" autocomplete="off" placeholder="显示名称（可选）">
+        <input id="subsonic-url-input" type="url" autocomplete="url" placeholder="https://music.example.com">
+        <input id="subsonic-user-input" type="text" autocomplete="username" placeholder="用户名">
+        <input id="subsonic-password-input" type="password" autocomplete="current-password" placeholder="密码">
+      </div>
+      <div id="subsonic-login-status" class="subsonic-login-status"></div>
+      <div id="subsonic-account-list" class="subsonic-account-list"></div>
     </div>
     <div class="btn-row">
       <button class="modal-btn" onclick="closeLoginModal()">取消</button>
@@ -2512,11 +2542,13 @@ html.control-glass-svg-ok #visual-guide-btn:hover{
     <div class="user-platform-tabs" id="user-platform-tabs">
       <button id="user-provider-netease" class="netease active" type="button" onclick="setActiveAccountProvider('netease')">网易云</button>
       <button id="user-provider-qq" class="qq" type="button" onclick="setActiveAccountProvider('qq')">QQ 音乐</button>
+      <button id="user-provider-subsonic" class="subsonic" type="button" onclick="setActiveAccountProvider('subsonic')">Subsonic</button>
       <button id="user-provider-both" class="both" type="button" onclick="enableDualAccountView()">我两个都要</button>
     </div>
     <div class="account-modal-actions">
       <button id="account-add-netease" class="modal-btn" onclick="openProviderLogin('netease')">补登网易云</button>
       <button id="account-add-qq" class="modal-btn" onclick="openProviderLogin('qq')">补登 QQ 音乐</button>
+      <button id="account-add-subsonic" class="modal-btn" onclick="openProviderLogin('subsonic')">管理 Subsonic</button>
     </div>
     <div id="account-hint" class="account-hint">QQ 音乐真实登录暂未接入，当前先预览双平台账号交互。</div>
     <div class="btn-row">
@@ -2699,6 +2731,7 @@ var subsonicPlaylists = [];
 var homeSubsonicAutoRefreshAt = 0;
 var loginStatus = { loggedIn: false, vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, vipLabel: '无VIP' };
 var qqLoginStatus = { provider: 'qq', loggedIn: false, preview: false, nickname: 'QQ 音乐', userId: '', avatar: '', vipType: 0 };
+var subsonicLoginStatus = { provider: 'subsonic', loggedIn: false, configured: false, nickname: 'Subsonic', activeId: '', accounts: [] };
 var qqLoginAutoRefreshTimer = null;
 var qqLoginWasLoggedIn = false;
 var loginProvider = 'netease';
@@ -23316,10 +23349,11 @@ function onUserBtnClick() {
 }
 function platformMeta(provider) {
   if (provider === 'qq') return { key: 'qq', short: 'QQ', label: 'QQ 音乐', app: 'QQ 音乐 App', dot: 'qq' };
+  if (provider === 'subsonic') return { key: 'subsonic', short: 'SUB', label: 'Subsonic', app: 'Subsonic', dot: 'subsonic' };
   return { key: 'netease', short: 'NE', label: '网易云音乐', app: '网易云音乐 App', dot: 'netease' };
 }
 function platformStatus(provider) {
-  return provider === 'qq' ? qqLoginStatus : loginStatus;
+  return provider === 'qq' ? qqLoginStatus : (provider === 'subsonic' ? subsonicLoginStatus : loginStatus);
 }
 function providerVipType(provider, status) {
   status = status || platformStatus(provider) || {};
@@ -23356,20 +23390,21 @@ function hasPlatformLogin(provider) {
   return !!(st && st.loggedIn);
 }
 function hasAnyPlatformLogin() {
-  return hasPlatformLogin('netease') || hasPlatformLogin('qq');
+  return hasPlatformLogin('netease') || hasPlatformLogin('qq') || hasPlatformLogin('subsonic');
 }
 function firstLoggedProvider() {
   if (hasPlatformLogin(activeAccountProvider)) return activeAccountProvider;
   if (hasPlatformLogin('netease')) return 'netease';
   if (hasPlatformLogin('qq')) return 'qq';
+  if (hasPlatformLogin('subsonic')) return 'subsonic';
   return 'netease';
 }
 function providerAvatarSrc(provider, status) {
   status = status || platformStatus(provider) || {};
   if (status.avatar) return avatarSrc(status.avatar);
   var meta = platformMeta(provider);
-  var fill = provider === 'qq' ? '#bfd66b' : '#d95b67';
-  var bg = provider === 'qq' ? '#11150b' : '#180b0f';
+  var fill = provider === 'qq' ? '#bfd66b' : (provider === 'subsonic' ? '#8aa8ff' : '#d95b67');
+  var bg = provider === 'qq' ? '#11150b' : (provider === 'subsonic' ? '#0b1020' : '#180b0f');
   var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" rx="48" fill="' + bg + '"/><circle cx="48" cy="48" r="34" fill="' + fill + '" opacity=".16"/><text x="48" y="56" text-anchor="middle" font-family="Arial, sans-serif" font-size="26" font-weight="700" fill="' + fill + '">' + meta.short + '</text></svg>';
   return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
 }
@@ -23400,7 +23435,7 @@ async function refreshLoginStatus(force) {
       loadHomeDiscover(true);
       syncLikeStatusForSongs(playQueue.concat(playlist || []));
     } else {
-      userPlaylists = qqPlaylists.slice();
+      userPlaylists = qqPlaylists.concat(subsonicPlaylists);
       myPodcastCollections = [];
       myPodcastItems = {};
       likedSongMap = {};
@@ -23472,6 +23507,127 @@ function startQQLoginStatusAutoRefresh() {
     refreshQQLoginStatus().catch(function(e){ console.warn('QQ login auto refresh failed:', e); });
   }, 45000);
 }
+function normalizeSubsonicLoginStatus(info) {
+  info = info || {};
+  return {
+    provider: 'subsonic',
+    configured: !!info.configured,
+    loggedIn: !!info.configured,
+    activeId: info.activeId || '',
+    nickname: info.name || 'Subsonic',
+    name: info.name || 'Subsonic',
+    baseUrl: info.baseUrl || '',
+    username: info.username || '',
+    accounts: Array.isArray(info.accounts) ? info.accounts : [],
+  };
+}
+function renderSubsonicAccountList() {
+  var list = document.getElementById('subsonic-account-list');
+  if (!list) return;
+  var accounts = subsonicLoginStatus.accounts || [];
+  if (!accounts.length) {
+    list.innerHTML = '<div class="subsonic-account-host">还没有保存的 Subsonic 服务</div>';
+    return;
+  }
+  list.innerHTML = accounts.map(function(account){
+    var active = account.id === subsonicLoginStatus.activeId;
+    return '<div class="subsonic-account-item' + (active ? ' active' : '') + '">' +
+      '<div class="subsonic-account-meta"><div class="subsonic-account-name">' + escHtml(account.name || 'Subsonic') + (active ? ' · 当前' : '') + '</div>' +
+      '<div class="subsonic-account-host">' + escHtml((account.username || '') + ' @ ' + (account.baseUrl || '')) + '</div></div>' +
+      (active ? '' : '<button class="modal-btn" type="button" onclick="activateSubsonicLogin(\'' + account.id + '\')">使用</button>') +
+      '<button class="modal-btn" type="button" onclick="removeSubsonicLogin(\'' + account.id + '\')">删除</button>' +
+    '</div>';
+  }).join('');
+}
+async function refreshSubsonicLoginStatus() {
+  try {
+    subsonicLoginStatus = normalizeSubsonicLoginStatus(await apiJson('/api/subsonic/accounts?t=' + Date.now()));
+    if (subsonicLoginStatus.loggedIn && !hasPlatformLogin(activeAccountProvider)) activeAccountProvider = 'subsonic';
+  } catch (e) {
+    console.warn('Subsonic login status failed:', e);
+    subsonicLoginStatus = normalizeSubsonicLoginStatus(null);
+  }
+  renderSubsonicAccountList();
+  renderUserBtn();
+  return subsonicLoginStatus;
+}
+async function submitSubsonicLogin() {
+  var statusEl = document.getElementById('subsonic-login-status');
+  var button = document.getElementById('refresh-qr-btn');
+  var payload = {
+    name: (document.getElementById('subsonic-name-input').value || '').trim(),
+    baseUrl: (document.getElementById('subsonic-url-input').value || '').trim(),
+    username: (document.getElementById('subsonic-user-input').value || '').trim(),
+    password: document.getElementById('subsonic-password-input').value || '',
+  };
+  if (!payload.baseUrl || !payload.username || !payload.password) {
+    statusEl.textContent = '请填写服务地址、用户名和密码';
+    statusEl.className = 'subsonic-login-status fail';
+    return;
+  }
+  button.disabled = true;
+  statusEl.textContent = '正在验证并连接…';
+  statusEl.className = 'subsonic-login-status';
+  try {
+    var info = await apiJson('/api/subsonic/accounts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    subsonicLoginStatus = normalizeSubsonicLoginStatus(info);
+    activeAccountProvider = 'subsonic';
+    dualAccountMode = false;
+    document.getElementById('subsonic-password-input').value = '';
+    statusEl.textContent = '连接成功，已切换到 ' + subsonicLoginStatus.nickname;
+    statusEl.className = 'subsonic-login-status ok';
+    renderSubsonicAccountList();
+    renderUserBtn();
+    await refreshUserPlaylists(true);
+    loadHomeDiscover(true);
+    showToast('Subsonic 已连接: ' + subsonicLoginStatus.nickname);
+  } catch (e) {
+    statusEl.textContent = e && e.message ? e.message : 'Subsonic 连接失败';
+    statusEl.className = 'subsonic-login-status fail';
+  } finally {
+    button.disabled = false;
+  }
+}
+async function activateSubsonicLogin(id) {
+  var statusEl = document.getElementById('subsonic-login-status');
+  if (statusEl) { statusEl.textContent = '正在切换服务…'; statusEl.className = 'subsonic-login-status'; }
+  try {
+    var info = await apiJson('/api/subsonic/accounts/activate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id }),
+    });
+    subsonicLoginStatus = normalizeSubsonicLoginStatus(info);
+    activeAccountProvider = 'subsonic';
+    dualAccountMode = false;
+    subsonicPlaylists = [];
+    renderSubsonicAccountList();
+    renderUserBtn();
+    await refreshUserPlaylists(true);
+    updateEmptyHomeVisibility({ forceLoad: true });
+    if (statusEl) { statusEl.textContent = '已切换到 ' + subsonicLoginStatus.nickname; statusEl.className = 'subsonic-login-status ok'; }
+  } catch (e) {
+    if (statusEl) { statusEl.textContent = e && e.message ? e.message : '切换失败'; statusEl.className = 'subsonic-login-status fail'; }
+  }
+}
+async function removeSubsonicLogin(id) {
+  if (!confirm('删除这个 Subsonic 登录？')) return;
+  try {
+    subsonicLoginStatus = normalizeSubsonicLoginStatus(await apiJson('/api/subsonic/accounts?id=' + encodeURIComponent(id), { method: 'DELETE' }));
+    subsonicPlaylists = [];
+    if (!subsonicLoginStatus.loggedIn && activeAccountProvider === 'subsonic') activeAccountProvider = firstLoggedProvider();
+    renderSubsonicAccountList();
+    renderUserBtn();
+    await refreshUserPlaylists(true);
+  } catch (e) {
+    var statusEl = document.getElementById('subsonic-login-status');
+    if (statusEl) { statusEl.textContent = e && e.message ? e.message : '删除失败'; statusEl.className = 'subsonic-login-status fail'; }
+  }
+}
 function renderUserBtn() {
   var btn = document.getElementById('user-btn');
   if (!btn) return;
@@ -23502,7 +23658,7 @@ function renderUserBtn() {
 }
 async function showLoginModal(opts) {
   opts = opts || {};
-  if (opts.provider) loginProvider = opts.provider === 'qq' ? 'qq' : 'netease';
+  if (opts.provider) loginProvider = opts.provider === 'qq' || opts.provider === 'subsonic' ? opts.provider : 'netease';
   var modal = document.getElementById('login-modal');
   openGsapModal(modal);
   updateLoginProviderUi();
@@ -23513,13 +23669,14 @@ function closeLoginModal() {
   closeGsapModal(document.getElementById('login-modal'));
 }
 function setLoginProvider(provider, silent) {
-  loginProvider = provider === 'qq' ? 'qq' : 'netease';
+  loginProvider = provider === 'qq' || provider === 'subsonic' ? provider : 'netease';
   updateLoginProviderUi();
   if (!silent && document.getElementById('login-modal').classList.contains('show')) refreshQr();
 }
 function updateLoginProviderUi() {
   var meta = platformMeta(loginProvider);
   var isQQ = loginProvider === 'qq';
+  var isSubsonic = loginProvider === 'subsonic';
   var title = document.getElementById('login-modal-title');
   var desc = document.getElementById('login-modal-desc');
   var shell = document.getElementById('qr-shell');
@@ -23528,25 +23685,35 @@ function updateLoginProviderUi() {
   var qqPanel = document.getElementById('qq-cookie-panel');
   var qqCookieToggle = document.getElementById('qq-cookie-toggle-btn');
   var qqCard = document.getElementById('qq-web-login-card');
+  var subsonicPanel = document.getElementById('subsonic-login-panel');
+  var bothBtn = document.getElementById('login-both-btn');
   var neteaseBtn = document.getElementById('login-provider-netease');
   var qqBtn = document.getElementById('login-provider-qq');
+  var subsonicBtn = document.getElementById('login-provider-subsonic');
   var canOpenNeteaseWeb = !!(window.desktopWindow && typeof window.desktopWindow.openNeteaseMusicLogin === 'function');
   if (neteaseBtn) neteaseBtn.classList.toggle('active', loginProvider === 'netease');
   if (qqBtn) qqBtn.classList.toggle('active', isQQ);
-  if (title) title.textContent = '扫码登录' + meta.label;
-  if (desc) desc.innerHTML = isQQ
+  if (subsonicBtn) subsonicBtn.classList.toggle('active', isSubsonic);
+  if (subsonicPanel) subsonicPanel.classList.toggle('show', isSubsonic);
+  if (bothBtn) bothBtn.style.display = isSubsonic ? 'none' : '';
+  if (shell) shell.style.display = isSubsonic ? 'none' : '';
+  if (st) st.style.display = isSubsonic ? 'none' : '';
+  if (title) title.textContent = isSubsonic ? '连接 Subsonic 服务' : ('扫码登录' + meta.label);
+  if (desc) desc.innerHTML = isSubsonic
+    ? '添加一个或多个兼容 Subsonic 的音乐服务，密码只保存在本机。'
+    : isQQ
     ? '打开 <b>QQ 音乐官方网页登录窗口</b> 扫码，成功后会自动同步账号会话。'
     : (canOpenNeteaseWeb
       ? '打开 <b>网易云音乐官方网页登录窗口</b> 扫码，避开接口二维码风控；成功后会自动同步账号会话。'
       : '使用 <b>网易云音乐 App</b> 扫码，可同步歌单、红心与播客。');
   if (shell) {
-    shell.classList.toggle('web-login-preview', isQQ || canOpenNeteaseWeb);
+    shell.classList.toggle('web-login-preview', !isSubsonic && (isQQ || canOpenNeteaseWeb));
     shell.classList.toggle('qq-preview', isQQ);
     shell.classList.toggle('netease-preview', !isQQ && canOpenNeteaseWeb);
   }
-  if (qqPanel) qqPanel.classList.toggle('show', isQQ && qqManualCookieOpen);
+  if (qqPanel) qqPanel.classList.toggle('show', !isSubsonic && isQQ && qqManualCookieOpen);
   if (qqCookieToggle) {
-    qqCookieToggle.classList.toggle('show', isQQ);
+    qqCookieToggle.classList.toggle('show', !isSubsonic && isQQ);
     qqCookieToggle.textContent = qqManualCookieOpen ? '收起导入' : '手动导入';
   }
   if (qqCard) {
@@ -23565,14 +23732,16 @@ function updateLoginProviderUi() {
       : (canOpenNeteaseWeb ? '点击“网页登录”打开网易云官方窗口' : '正在生成二维码…');
   }
   if (refreshBtn) {
-    refreshBtn.disabled = isQQ ? !!qqWebLoginBusy : !!neteaseWebLoginBusy;
-    refreshBtn.textContent = isQQ ? (qqWebLoginBusy ? '等待扫码…' : '扫码登录') : (canOpenNeteaseWeb ? (neteaseWebLoginBusy ? '等待扫码…' : '网页登录') : '刷新二维码');
-    refreshBtn.onclick = isQQ ? openQQWebLogin : (canOpenNeteaseWeb ? openNeteaseWebLogin : refreshQr);
+    refreshBtn.disabled = isSubsonic ? false : (isQQ ? !!qqWebLoginBusy : !!neteaseWebLoginBusy);
+    refreshBtn.textContent = isSubsonic ? '连接并保存' : (isQQ ? (qqWebLoginBusy ? '等待扫码…' : '扫码登录') : (canOpenNeteaseWeb ? (neteaseWebLoginBusy ? '等待扫码…' : '网页登录') : '刷新二维码'));
+    refreshBtn.onclick = isSubsonic ? submitSubsonicLogin : (isQQ ? openQQWebLogin : (canOpenNeteaseWeb ? openNeteaseWebLogin : refreshQr));
   }
+  if (isSubsonic) renderSubsonicAccountList();
 }
 async function refreshQr() {
   stopQrPoll();
   updateLoginProviderUi();
+  if (loginProvider === 'subsonic') return refreshSubsonicLoginStatus();
   if (loginProvider === 'qq') {
     qrKey = null;
     var qqStatus = document.getElementById('qr-status');
@@ -23793,6 +23962,7 @@ function updateUserModalUi() {
   var logoutBtn = document.getElementById('account-logout-btn');
   var addNetease = document.getElementById('account-add-netease');
   var addQQ = document.getElementById('account-add-qq');
+  var addSubsonic = document.getElementById('account-add-subsonic');
   if (chip) {
     chip.className = 'account-provider-chip ' + activeAccountProvider;
     chip.innerHTML = '<span class="account-source-dot ' + meta.dot + '"></span><span>' + meta.label + '</span>';
@@ -23805,19 +23975,23 @@ function updateUserModalUi() {
       var vipLabel = neVipLevel === 'svip' ? '网易云 SVIP' : (neVipLevel === 'vip' ? '网易云 VIP' : '普通用户');
       vipEl.textContent = 'UID: ' + ((st && st.userId) || '-') + '  ·  ' + vipLabel;
       vipEl.style.color = hasProviderVip('netease', st) ? 'rgba(244,210,138,0.86)' : 'rgba(255,255,255,0.5)';
-    } else {
+    } else if (activeAccountProvider === 'qq') {
       var qqVipLabel = hasProviderVip('qq', st) ? 'QQ VIP 会员' : 'QQ 音乐会话';
       vipEl.textContent = 'UID: ' + ((st && st.userId) || '-') + '  ·  ' + qqVipLabel;
       vipEl.style.color = hasProviderVip('qq', st) ? 'rgba(0,245,212,0.82)' : 'rgba(0,245,212,0.58)';
+    } else {
+      vipEl.textContent = (st.username || '-') + '  ·  ' + (st.baseUrl || '');
+      vipEl.style.color = 'rgba(138,168,255,.82)';
     }
   }
-  ['netease','qq','both'].forEach(function(key){
+  ['netease','qq','subsonic','both'].forEach(function(key){
     var btn = document.getElementById('user-provider-' + key);
     if (btn) btn.classList.toggle('active', key === 'both' ? dualAccountMode : (!dualAccountMode && activeAccountProvider === key));
   });
   if (addNetease) addNetease.style.display = hasPlatformLogin('netease') ? 'none' : '';
   if (addQQ) addQQ.textContent = hasPlatformLogin('qq') ? '查看 QQ 音乐' : '补登 QQ 音乐';
-  if (logoutBtn) logoutBtn.textContent = activeAccountProvider === 'qq' ? '退出 QQ 音乐' : '退出网易云';
+  if (addSubsonic) addSubsonic.textContent = '管理 Subsonic (' + ((subsonicLoginStatus.accounts || []).length) + ')';
+  if (logoutBtn) logoutBtn.textContent = activeAccountProvider === 'qq' ? '退出 QQ 音乐' : (activeAccountProvider === 'subsonic' ? '移除当前 Subsonic' : '退出网易云');
   if (hint) hint.textContent = dualAccountMode
     ? '右上角已切换为双平台并排展示。'
     : '可切换右上角展示的平台；“我两个都要”会并排放两个登录状态。';
@@ -23829,7 +24003,7 @@ function showUserModal() {
 }
 function closeUserModal() { closeGsapModal(document.getElementById('user-modal')); }
 function setActiveAccountProvider(provider) {
-  provider = provider === 'qq' ? 'qq' : 'netease';
+  provider = provider === 'qq' || provider === 'subsonic' ? provider : 'netease';
   if (!hasPlatformLogin(provider)) {
     openProviderLogin(provider);
     return;
@@ -23861,12 +24035,19 @@ function requestDualLoginMode() {
   enableDualAccountView();
 }
 function openProviderLogin(provider) {
-  provider = provider === 'qq' ? 'qq' : 'netease';
+  provider = provider === 'qq' || provider === 'subsonic' ? provider : 'netease';
   closeUserModal();
   loginProvider = provider;
   showLoginModal({ provider: provider });
 }
 async function logoutActiveAccount() {
+  if (activeAccountProvider === 'subsonic') {
+    var activeId = subsonicLoginStatus.activeId;
+    if (activeId) await removeSubsonicLogin(activeId);
+    if (hasAnyPlatformLogin()) updateUserModalUi();
+    else closeUserModal();
+    return;
+  }
   if (activeAccountProvider === 'qq') {
     try { await apiJson('/api/qq/logout'); } catch (e) {}
     try {
@@ -23897,7 +24078,7 @@ async function doLogout() {
   loginStatus = { loggedIn: false };
   if (!hasPlatformLogin('netease') || !hasPlatformLogin('qq')) dualAccountMode = false;
   activeAccountProvider = firstLoggedProvider();
-  userPlaylists = qqPlaylists.slice();
+  userPlaylists = qqPlaylists.concat(subsonicPlaylists);
   myPodcastCollections = [];
   myPodcastItems = {};
   likedSongMap = {};
@@ -24019,13 +24200,13 @@ function maybeRunStartupLoginGuide(source) {
   if (visualGuideActive) return;
   if (document.body.classList.contains('splash-active')) return;
   if (immersiveMode) return;
-  if (!loginStatusChecked || loginStatusCheckFailed || loginStatus.loggedIn || playing) return;
+  if (!loginStatusChecked || loginStatusCheckFailed || hasAnyPlatformLogin() || playing) return;
   var loginModal = document.getElementById('login-modal');
   var userModal = document.getElementById('user-modal');
   if ((loginModal && loginModal.classList.contains('show')) || (userModal && userModal.classList.contains('show'))) return;
   startupLoginGuideShown = true;
   setTimeout(function(){
-    if (loginStatus.loggedIn || playing || immersiveMode || document.body.classList.contains('splash-active')) return;
+    if (hasAnyPlatformLogin() || playing || immersiveMode || document.body.classList.contains('splash-active')) return;
     runLoginGuideParticles(function(){ showLoginModal({ guided: true, source: source || 'startup' }); });
   }, source === 'splash' ? 6200 : 2600);
 }
@@ -26606,7 +26787,7 @@ if (fx.floatLayer) createFloatLayer();
 if (fx.particleLyrics) createLyricsParticles();
 if (fx.backCover) createBackCoverLayer();
 initIdleGuideCanvas();
-var startupLoginStatusPromise = Promise.all([refreshLoginStatus(), refreshQQLoginStatus()]);
+var startupLoginStatusPromise = Promise.all([refreshLoginStatus(), refreshQQLoginStatus(), refreshSubsonicLoginStatus()]);
 startQQLoginStatusAutoRefresh();
 if (startupLoginStatusPromise && startupLoginStatusPromise.then) {
   startupLoginStatusPromise.then(function(){
