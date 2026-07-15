@@ -337,13 +337,13 @@ async function handleSubsonicSearch(keywords, limit) {
 }
 async function handleSubsonicPlaylists() {
   if (!SUBSONIC_CONFIG.enabled) return { provider: 'subsonic', configured: false, playlists: [] };
-  const [playlistBody, indexesBody] = await Promise.all([
+  const [playlistBody, artistsBody] = await Promise.all([
     subsonicRequest('getPlaylists.view').catch(() => ({})),
-    subsonicRequest('getIndexes.view').catch(() => ({})),
+    subsonicRequest('getArtists.view').catch(() => ({})),
   ]);
   const raw = playlistBody.playlists && playlistBody.playlists.playlist || [];
   const playlists = (Array.isArray(raw) ? raw : [raw]).map(mapSubsonicPlaylist).filter(pl => pl.id && pl.name);
-  const indexes = indexesBody.indexes && indexesBody.indexes.index || [];
+  const indexes = artistsBody.artists && artistsBody.artists.index || [];
   const libraryArtists = (Array.isArray(indexes) ? indexes : [indexes])
     .flatMap(item => {
       const artists = item && item.artist || [];
@@ -354,40 +354,22 @@ async function handleSubsonicPlaylists() {
   playlists.push(...libraryArtists);
   return { provider: 'subsonic', configured: true, playlists };
 }
-async function collectSubsonicDirectorySongs(id, context, depth, limit) {
-  if (!id || depth < 0 || limit <= 0) return [];
-  const body = await subsonicRequest('getMusicDirectory.view', { id });
-  const dir = body.directory || {};
-  const children = dir.child || [];
-  const list = Array.isArray(children) ? children : [children];
-  const nextContext = {
-    artist: context.artist || (depth >= 1 ? dir.name : ''),
-    album: context.album || (depth === 0 ? dir.name : ''),
-  };
-  const songs = [];
-  for (const child of list) {
-    if (!child || songs.length >= limit) continue;
-    if (child.isDir) {
-      const nested = await collectSubsonicDirectorySongs(child.id, {
-        artist: nextContext.artist,
-        album: child.album || child.title || child.name || nextContext.album,
-      }, depth - 1, limit - songs.length);
-      songs.push(...nested);
-    } else {
-      songs.push(mapSubsonicSong(child, nextContext));
-    }
-  }
-  return songs;
-}
 async function handleSubsonicPlaylistTracks(id) {
   if (String(id || '').startsWith('library:')) {
-    const dirId = String(id).slice('library:'.length);
-    const body = await subsonicRequest('getMusicDirectory.view', { id: dirId });
-    const dir = body.directory || {};
-    const tracks = await collectSubsonicDirectorySongs(dirId, { artist: dir.name || '' }, 2, 500);
+    const artistId = String(id).slice('library:'.length);
+    const body = await subsonicRequest('getArtist.view', { id: artistId });
+    const artist = body.artist || {};
+    const albums = artist.album || [];
+    const albumBodies = await Promise.all((Array.isArray(albums) ? albums : [albums]).map(album =>
+      subsonicRequest('getAlbum.view', { id: album.id }).catch(() => ({}))
+    ));
+    const tracks = albumBodies.flatMap(albumBody => {
+      const songs = albumBody.album && albumBody.album.song || [];
+      return (Array.isArray(songs) ? songs : [songs]).map(mapSubsonicSong);
+    }).filter(song => song.id && song.name).slice(0, 500);
     return {
       provider: 'subsonic',
-      playlist: { provider: 'subsonic', source: 'subsonic', id, name: dir.name || 'Subsonic 曲库', cover: '', trackCount: tracks.length, creator: 'Subsonic 曲库' },
+      playlist: { provider: 'subsonic', source: 'subsonic', id, name: artist.name || 'Subsonic 曲库', cover: '', trackCount: tracks.length, creator: 'Subsonic 曲库' },
       tracks,
     };
   }
