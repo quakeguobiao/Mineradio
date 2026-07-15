@@ -2696,6 +2696,7 @@ var lyricsLines = [], lyricsVisible = false, lyricsHasNativeKaraoke = false, lyr
 var playlist = [], playQueue = [], currentIdx = -1, playing = false, playToggleBusy = false;
 var searchMode = 'song', podcastResults = [], podcastPrograms = [], podcastCurrentRadio = null;
 var subsonicPlaylists = [];
+var homeSubsonicAutoRefreshAt = 0;
 var loginStatus = { loggedIn: false, vipType: 0, vipLevel: 'none', isVip: false, isSvip: false, vipLabel: '无VIP' };
 var qqLoginStatus = { provider: 'qq', loggedIn: false, preview: false, nickname: 'QQ 音乐', userId: '', avatar: '', vipType: 0 };
 var qqLoginAutoRefreshTimer = null;
@@ -15464,12 +15465,21 @@ function homeListenSummary() {
 }
 function fallbackHomeTiles() {
   return [
-    { kind: 'login', title: '登录同步歌单', sub: '网易云 / QQ 音乐' },
+    { kind: 'library', title: 'Subsonic 曲库', sub: '打开你的服务音乐库' },
     { kind: 'search', title: '搜索一首歌', sub: '原唱优先', query: '' },
     { kind: 'local', title: '导入本地音乐', sub: '本地文件也能可视化' },
     { kind: 'podcastSearch', title: '搜索播客', sub: '长内容 / 电台' },
     { kind: 'guide', title: '看看视觉舞台', sub: '粒子 / 歌词 / 封面' },
   ];
+}
+function subsonicLibrarySummary() {
+  var list = (subsonicPlaylists || []).filter(function(pl){ return pl && pl.provider === 'subsonic'; });
+  var libraryCount = list.filter(function(pl){ return String(pl.id || '').indexOf('library:') === 0; }).length;
+  return {
+    total: list.length,
+    libraryCount: libraryCount,
+    playlistCount: Math.max(0, list.length - libraryCount),
+  };
 }
 function homeTileCover(item) {
   if (!item) return '';
@@ -15487,6 +15497,7 @@ function homeToneForItem(item, index) {
   if (item.kind === 'podcast' || item.kind === 'podcastSearch') return 'podcast';
   if (item.kind === 'local') return 'local';
   if (item.kind === 'guide') return 'guide';
+  if (item.kind === 'library') return 'library';
   if (item.kind === 'login') return 'library';
   if (item.kind === 'search') return 'search';
   return ['daily', 'playlist', 'local', 'guide', 'search'][index % 5];
@@ -15564,6 +15575,7 @@ function renderHomeDiscover() {
   var loggedOutHome = !homeDiscoverState.loggedIn && !hasAnyPlatformLogin();
   var weather = homeWeatherRadioState.weather;
   var radio = homeWeatherRadioState.radio;
+  var subsonicSummary = subsonicLibrarySummary();
   var weatherLocation = weather && weather.location && weather.location.name || homeWeatherRadioState.city || '上海';
   var weatherTitle = document.getElementById('home-weather-title');
   var weatherKicker = document.getElementById('home-weather-kicker');
@@ -15571,7 +15583,8 @@ function renderHomeDiscover() {
   if (weatherTitle) weatherTitle.textContent = '我的音乐库';
   if (weatherKicker) weatherKicker.textContent = 'Mineradio · Your Library';
   if (sub) {
-    if (loggedOutHome) sub.textContent = '登录后会把你的歌单、常听歌手和最近播放放在这里；也可以直接搜索或导入本地音乐。';
+    if (subsonicSummary.total) sub.textContent = '已连接 Subsonic 服务，打开左侧歌单库即可浏览你的歌单和歌手目录。';
+    else if (loggedOutHome) sub.textContent = '登录后会把你的歌单、常听歌手和最近播放放在这里；也可以直接搜索或导入本地音乐。';
     else sub.textContent = '从你的歌单、最近播放和常听歌手开始，天气电台放在需要氛围的时候再开。';
   }
   if (weatherMeta) {
@@ -15605,21 +15618,25 @@ function renderHomeDiscover() {
   var profileSub = document.getElementById('home-profile-sub');
   var libTitle = document.getElementById('home-library-title');
   var libSub = document.getElementById('home-library-sub');
-  if (weatherCardTitle) weatherCardTitle.textContent = '我的歌单';
+  if (weatherCardTitle) weatherCardTitle.textContent = subsonicSummary.total ? 'Subsonic 曲库' : '我的歌单';
   if (weatherCardSub) {
-    weatherCardSub.textContent = playlistItem ? (((playlistItem.trackCount || 0) ? playlistItem.trackCount + ' 首 · ' : '') + (playlistItem.creator || '打开左侧歌单库')) : '打开左侧歌单库';
+    if (subsonicSummary.total) {
+      weatherCardSub.textContent = subsonicSummary.playlistCount + ' 个歌单 · ' + subsonicSummary.libraryCount + ' 个歌手目录';
+    } else {
+      weatherCardSub.textContent = playlistItem ? (((playlistItem.trackCount || 0) ? playlistItem.trackCount + ' 首 · ' : '') + (playlistItem.creator || '打开左侧歌单库')) : '打开左侧歌单库';
+    }
   }
   if (continueTitle) continueTitle.textContent = summary.recent ? summary.recent.name : '继续听';
   if (continueSub) continueSub.textContent = summary.recent ? (summary.recent.artist || summary.recent.source || '最近播放') : '最近播放会出现在这里';
   if (profileTitle) profileTitle.textContent = summary.topArtist ? summary.topArtist.name : (summary.topSong ? summary.topSong.name : '听歌画像');
   if (profileSub) profileSub.textContent = summary.topArtist ? ('常听歌手 · ' + summary.topArtist.plays + ' 次') : (summary.totalPlays ? summary.totalPlays + ' 次有效播放' : '播放几首后生成偏好');
   if (loggedOutHome) {
-    if (dailyTitle) dailyTitle.textContent = '每日推荐';
-    if (dailySub) dailySub.textContent = '登录后同步你的今日歌曲';
-    if (privateTitle) privateTitle.textContent = '推荐歌曲';
-    if (privateSub) privateSub.textContent = '登录后同步更多歌曲';
-    if (libTitle) libTitle.textContent = '更多歌曲';
-    if (libSub) libSub.textContent = '播放后会继续补全推荐';
+    if (dailyTitle) dailyTitle.textContent = subsonicSummary.total ? '搜索 Subsonic' : '每日推荐';
+    if (dailySub) dailySub.textContent = subsonicSummary.total ? '顶部切到 SUB 后搜索你的服务' : '登录后同步你的今日歌曲';
+    if (privateTitle) privateTitle.textContent = subsonicSummary.total ? '打开歌单库' : '推荐歌曲';
+    if (privateSub) privateSub.textContent = subsonicSummary.total ? '左侧面板显示你的服务音乐' : '登录后同步更多歌曲';
+    if (libTitle) libTitle.textContent = subsonicSummary.total ? '更多 Subsonic' : '更多歌曲';
+    if (libSub) libSub.textContent = subsonicSummary.total ? '点击歌手或歌单加载歌曲' : '播放后会继续补全推荐';
     setHomeArt('home-weather-art', '', 280);
     setHomeArt('home-daily-art', '', 280);
     setHomeArt('home-private-art', '', 280);
@@ -15976,6 +15993,10 @@ function updateEmptyHomeVisibility(opts) {
     setPeek(document.getElementById('search-area'), true, 'search');
     renderHomeDiscover();
     scheduleHomeWeatherLoad(opts.forceLoad ? 1400 : 2400);
+    if (!subsonicPlaylists.length && Date.now() - homeSubsonicAutoRefreshAt > 15000) {
+      homeSubsonicAutoRefreshAt = Date.now();
+      scheduleVisualApply(function(){ refreshUserPlaylists(false); }, 320, 1400);
+    }
     if (!hasAnyPlatformLogin()) {
       homeDiscoverState.loading = false;
       homeDiscoverState.loaded = true;
@@ -16037,6 +16058,10 @@ async function playHomeDaily() {
   homeSuppressed = false;
   setHomeControlsLocked(false);
   if (!hasAnyPlatformLogin() && !homeDiscoverState.loggedIn) {
+    if (subsonicLibrarySummary().total) {
+      runHomeSearch('', 'subsonic');
+      return;
+    }
     showLoginModal({ source: 'home-daily' });
     return;
   }
@@ -16060,6 +16085,10 @@ async function playHomePrivateRadio() {
   homeSuppressed = false;
   setHomeControlsLocked(false);
   if (!hasAnyPlatformLogin() && !homeDiscoverState.loggedIn) {
+    if (subsonicLibrarySummary().total) {
+      openHomeLibrary();
+      return;
+    }
     showLoginModal({ source: 'home-private' });
     return;
   }
@@ -16089,6 +16118,11 @@ function playHomeSong(index) {
   setHomeControlsLocked(false);
   var song = homeDiscoverState.songs[index];
   if (!song) {
+    if (subsonicLibrarySummary().total) {
+      if (index > 0) openHomeLibrary();
+      else runHomeSearch('', 'subsonic');
+      return;
+    }
     if (index > 0) playHomePrivateRadio();
     else playHomeDaily();
     return;
