@@ -56,6 +56,9 @@ const { once } = require('events');
 const { fileURLToPath } = require('url');
 const { analyzePodcastDjStream, analyzePodcastDjIntro } = require('./dj-analyzer');
 
+// Electron may outlive the shell that launched it; closed log pipes are non-fatal.
+[process.stdout, process.stderr].forEach(stream => stream?.on('error', () => {}));
+
 let bundledFfmpegPath = '';
 try { bundledFfmpegPath = require('ffmpeg-static') || ''; } catch (e) {}
 
