@@ -19699,7 +19699,7 @@ function renderUserPlaylistsList(opts) {
   var groups = [
     { key:'netease', label:'网易云歌单', items:userPlaylists.filter(function(pl){ return pl.provider !== 'qq' && pl.provider !== 'subsonic'; }) },
     { key:'qq', label:'QQ 音乐歌单', items:userPlaylists.filter(function(pl){ return pl.provider === 'qq'; }) },
-    { key:'subsonic', label:'Subsonic 歌单', items:userPlaylists.filter(function(pl){ return pl.provider === 'subsonic'; }) }
+    { key:'subsonic', label:'Subsonic 歌单 / 曲库', items:userPlaylists.filter(function(pl){ return pl.provider === 'subsonic'; }) }
   ];
   if (opts.reset) resetPlaylistPanelRenderLimit();
   playlistPanelRenderLimit = Math.max(PLAYLIST_PANEL_BATCH_SIZE, Math.min(userPlaylists.length, playlistPanelRenderLimit || PLAYLIST_PANEL_BATCH_SIZE));
